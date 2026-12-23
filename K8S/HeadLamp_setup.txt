@@ -1,0 +1,188 @@
+===========================================================================================================================================================================
+                                        Complete Guide to Installing and Configuring Headlamp Kubernetes GUI on AWS KOPS Using Helm                                                                
+===========================================================================================================================================================================
+
+Step:1 Install the HELM
+=======================
+
+Install HELM
+---------------
+curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+chmod 700 get_helm.sh
+./get_helm.sh
+helm version
+
+
+
+Step 2. Add the Headlamp Helm repository. After then update the repo
+====================================================================
+
+helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
+
+helm repo update
+
+
+
+Step 3. Create the namespace
+============================
+
+kubectl create namespace headlamp
+
+
+
+Step 4. Install Headlamp
+========================
+
+helm upgrade --install headlamp headlamp/headlamp \
+  --namespace headlamp
+
+
+
+Check the prerequisites installation:
+-------------------------------------
+kubectl get pods -n headlamp
+kubectl get deployments -n headlamp
+kubectl get services -n headlamp
+helm list -n headlamp
+
+
+
+Step 5. Expose Headlamp using AWS LoadBalancer
+==============================================
+
+kubectl patch svc headlamp -n headlamp \
+  -p '{"spec":{"type":"LoadBalancer"}}'
+
+
+Check LoadBalancer status and DNS name:
+---------------------------------------
+
+kubectl get svc headlamp -n headlamp -w
+
+
+Open this in your browser and hit this url:
+-------------------------------------------
+
+http://YOUR-EXTERNAL-ELB-HOSTNAME
+
+
+If this url is not working then check the security group of worker node
+
+
+
+Step 6. Create a ServiceAccount for Headlamp login
+==================================================
+
+kubectl create serviceaccount headlamp-admin -n headlamp
+
+
+
+Step 7. Grant permissions using RBAC
+====================================
+
+vi headlamp_rbac.yml
+--------------------
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: headlamp-admin
+    namespace: headlamp
+
+
+
+kubectl apply -f headlamp_rbac.yml
+
+Verify:
+-------
+
+kubectl get sa headlamp-admin -n headlamp
+
+kubectl get clusterrolebinding headlamp-admin
+
+
+
+Step 8. Verify RBAC permissions
+===============================
+
+kubectl auth can-i get namespaces \
+  --as=system:serviceaccount:headlamp:headlamp-admin
+
+Expected output:
+----------------
+yes
+
+-----------------------------------------------------
+
+kubectl auth can-i get pods --all-namespaces \
+  --as=system:serviceaccount:headlamp:headlamp-admin
+
+Expected output:
+----------------
+yes
+
+-----------------------------------------------------
+
+kubectl auth can-i create deployments --all-namespaces \
+  --as=system:serviceaccount:headlamp:headlamp-admin
+
+Expected output:
+----------------
+yes
+
+
+
+Step 9. Generate the authentication token
+=========================================
+
+kubectl create token headlamp-admin -n headlamp
+
+It generates a long bearer token like this:
+-------------------------------------------
+eyJhbGciOiJSUzI1NiIsImtpZCI6ImV5MTNrak9EOUV1UjJxVDZkc2VLVklHUFA3SlZ3VEFXVlppWmNpWHh
+iRTAifQ.eyJhdWQiOlsia3ViZXJuZXRlcy5zdmMuZGVmYXVsdCJdLCJleHAiOjE3OTY2NDU0NTAsImlhdCI
+6MTc5NjY0MTg1MCwiaXNzIjoiaHR0cHM6Ly9hcGkuaW50ZXJuYWwucmFqLms4cy5sb2NhbCIsImp0aSI6ImE
+zMmM0YjYxLTEyNWQtNGJmNy05M2QxLTQzODM1ZTJmYjc4NiIsImt1YmVybmV0ZXMuaW8iOnsibmFtZXNwYWNl
+IjoiaGVhZGxhbXAiLCJzZXJ2aWNlYWNjb3VudCI6eyJuYW1lIjoiaGVhZGxhbXAtYWRtaW4iLCJ1aWQiOiJjND
+hiOTFlMy0yOTUyLTQ0ZGUtOTQ5ZC1jYzVkNTU3ZTYxZWIifX0sIm5iZiI6MTc5NjY0MTg1MCwic3ViIjoic3lz
+dGVtOnNlcnZpY2VhY2NvdW50OmhlYWRsYW1wOmhlYWRsYW1wLWFkbWluIn0.HdJpayY_8Ag8Xqrwrc7Fo48QxEQ
+Jg1G0VzCEUviA9n-BEafXGNeZJF5uh4NoDKcjaaEApBZPeQK_Kvx-xotRMHtSThgFM4oF6c63wxXc5UTDtOZTjQR
+6p5mHVPX97DK7zv-cb-M2fHxxdhdOwDB-HJOYOFZs9J1rRARpwEPfB9eMrZCDSACp8FT9itKW0UT5gS5ii5FABT3s
+ObrFGAp_oWxhIWRooAqOTWXBvorgxkzduQVnS_xmjF_JFj8NO7ulgtM53qcilf5jnai9yYEFAf4EeyrXJwJH6ajbvE
+JlPR3ppNP9PN88q3CJcRmU6lHLPlX0U1ocy2eA9PxIvp-OHg
+
+
+
+Step 10. Authenticate in Headlamp
+=================================
+
+Open the AWS LoadBalancer URL in your browser.
+
+Headlamp displays the Authentication screen.
+
+Paste the token into the ID token field.
+
+Click Authenticate.
+
+You should now see your Kubernetes dashboard.
+
+
+
+Cleanup (optional)
+===================
+
+If you want to remove Headlamp:
+-------------------------------
+
+helm uninstall headlamp -n headlamp
+
+kubectl delete clusterrolebinding headlamp-admin
+
+kubectl delete namespace headlamp
