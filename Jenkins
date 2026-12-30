@@ -1,6 +1,10 @@
 SETUP : Launch EC2 instance Amazon Linux 2023 [Bigger instance type and with 20GB]
 ----------------------------------------------------------------------------------
 
+=========================================================================================
+USE THIS WEBSITE FOR JENKINS INSTALLATION -> https://www.jenkins.io/doc/book/installing/
+=========================================================================================
+
 Jenkins Works on port no 8080
 password: cat /root/.jenkins/secrets/initialAdminPassword
 
